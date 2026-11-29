@@ -3,20 +3,20 @@
 // SPDX-FileCopyrightText: Copyright Contributors to the Hotel8:EPMS
 // SPDX-License-Identifier: Apache-2.0
 
-// rfw/ops_page.dart
+// sdui/ops_page.dart
 //
-// ePMS RFW page host (epms/DESIGN.md §2) - fetches the service's RFW page
+// ePMS SDUI page host (epms/DESIGN.md §2) - fetches the service's SDUI page
 // definition (`GET /v1/admin/ui/{page}` through the BFF proxy), renders it
 // with the shared SDK renderer, and registers the ePMS custom widget hosts
-// (`rfw/widget_hosts.dart`) for `Native` widgets.
+// (`sdui/widget_hosts.dart`) for `Native` widgets.
 //
-// The shared `Sentin8RfwPage` doesn't expose the `renderNativeWidget` hook,
+// The shared `Sentin8SduiPage` doesn't expose the `renderNativeWidget` hook,
 // so this host wraps the renderer directly with the same caching + data/
 // submit plumbing plus the hospitality widget registry.
 //
 // Caching policy: definitions cache in memory with a TTL (stale beyond a
 // minute is refetched - the service may have rotated a page definition);
-// the cache is per app process, keyed by page path. Access policy: RFW
+// the cache is per app process, keyed by page path. Access policy: SDUI
 // pages are fetched only when the session carries a scope the page needs  - 
 // scope hints come from the session (`auth.scopes`); the service still
 // authorizes every definition/data/submit request (client gating is UX).
@@ -28,22 +28,22 @@ import 'package:sentin8/sentin8.dart';
 import '../bff_client.dart';
 import 'widget_hosts.dart';
 
-/// ePMS RFW operations page host.
+/// ePMS SDUI operations page host.
 ///
 /// Fetches `GET {service}/v1/admin/ui/{page}` via the BFF client, caches the
 /// definition (in-memory, cleared on navigation), and renders it. Native
 /// widgets resolve through [epmsWidgetHosts].
-class EPmsRfwPage extends StatefulWidget {
-  /// RFW page path (e.g. `overview`, `reservations`).
+class EPmsSduiPage extends StatefulWidget {
+  /// SDUI page path (e.g. `overview`, `reservations`).
   final String page;
 
   /// BFF client pointed at the hotel8-pms proxy.
   final PmsBffClient bffClient;
 
-  /// Called when the RFW definition navigates to another page.
+  /// Called when the SDUI definition navigates to another page.
   final void Function(String route) onNavigate;
 
-  const EPmsRfwPage({
+  const EPmsSduiPage({
     super.key,
     required this.page,
     required this.bffClient,
@@ -51,14 +51,14 @@ class EPmsRfwPage extends StatefulWidget {
   });
 
   @override
-  State<EPmsRfwPage> createState() => _EPmsRfwPageState();
+  State<EPmsSduiPage> createState() => _EPmsSduiPageState();
 }
 
-/// Process-wide RFW definition cache - TTL'd, keyed by page path
+/// Process-wide SDUI definition cache - TTL'd, keyed by page path
 /// (`epms/DESIGN.md` §2 caching policy).
-class RfwDefinitionCache {
-  RfwDefinitionCache._();
-  static final instance = RfwDefinitionCache._();
+class SduiDefinitionCache {
+  SduiDefinitionCache._();
+  static final instance = SduiDefinitionCache._();
 
   static const _ttl = Duration(minutes: 1);
 
@@ -87,10 +87,10 @@ class _CacheEntry {
 }
 
 /// Session scope gate - a page is fetched only when the session can
-/// plausibly read it. PMS RFW pages live under `/v1/admin/ui/{page}` and the
+/// plausibly read it. PMS SDUI pages live under `/v1/admin/ui/{page}` and the
 /// service authorizes each request; this gate hides pages the session's
 /// scopes cannot reach (UX: no doomed fetches).
-bool rfwPageAllowed(AuthProviderStateLike auth, String page) {
+bool sduiPageAllowed(AuthProviderStateLike auth, String page) {
   final scopes = auth.scopes;
   if (scopes.any((s) => s.contains('sys:admin'))) return true;
   // PMS staff scopes carry the vertical:service prefix.
@@ -111,7 +111,7 @@ class _AuthProviderStateLike implements AuthProviderStateLike {
   List<String> get scopes => auth.scopes;
 }
 
-class _EPmsRfwPageState extends State<EPmsRfwPage> {
+class _EPmsSduiPageState extends State<EPmsSduiPage> {
   AdminUiPage? _pageDef;
   bool _loading = true;
   String? _error;
@@ -123,7 +123,7 @@ class _EPmsRfwPageState extends State<EPmsRfwPage> {
   }
 
   @override
-  void didUpdateWidget(EPmsRfwPage oldWidget) {
+  void didUpdateWidget(EPmsSduiPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.page != widget.page) {
       _loadPage();
@@ -136,7 +136,7 @@ class _EPmsRfwPageState extends State<EPmsRfwPage> {
       _error = null;
     });
     try {
-      final cached = RfwDefinitionCache.instance.get(widget.page);
+      final cached = SduiDefinitionCache.instance.get(widget.page);
       if (cached != null) {
         setState(() {
           _pageDef = cached;
@@ -149,12 +149,12 @@ class _EPmsRfwPageState extends State<EPmsRfwPage> {
       final response = AdminUiResponse.fromJson(data);
       if (response.responseType != 'page' || response.page == null) {
         setState(() {
-          _error = response.errorMessage ?? 'RFW endpoint returned no page';
+          _error = response.errorMessage ?? 'SDUI endpoint returned no page';
           _loading = false;
         });
         return;
       }
-      RfwDefinitionCache.instance.put(widget.page, response.page!);
+      SduiDefinitionCache.instance.put(widget.page, response.page!);
       setState(() {
         _pageDef = response.page;
         _loading = false;
@@ -202,9 +202,9 @@ class _EPmsRfwPageState extends State<EPmsRfwPage> {
         Expanded(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(16),
-            child: RfwRenderer(
+            child: SduiRenderer(
               widgets: page.widgets,
-              actions: RfwActions(
+              actions: SduiActions(
                 onNavigate: widget.onNavigate,
                 onRowClick: (_) {},
                 fetchData: (endpoint) async {
@@ -236,7 +236,7 @@ class _EPmsRfwPageState extends State<EPmsRfwPage> {
                   }
                 },
                 // Hospitality widget hosts - Native widgets resolve
-                // through the ePMS registry (rfw/widget_hosts.dart).
+                // through the ePMS registry (sdui/widget_hosts.dart).
                 renderNativeWidget: (name, props, dataEndpoint) {
                   final host = epmsWidgetHosts[name];
                   if (host == null) return null;

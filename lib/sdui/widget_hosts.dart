@@ -3,33 +3,33 @@
 // SPDX-FileCopyrightText: Copyright Contributors to the Hotel8:EPMS
 // SPDX-License-Identifier: Apache-2.0
 
-// rfw/widget_hosts.dart
+// sdui/widget_hosts.dart
 //
-// Custom RFW widget hosts for the ePMS staff app `epms/DESIGN.md` §4.
+// Custom SDUI widget hosts for the ePMS staff app `epms/DESIGN.md` §4.
 //
-// The shared SDK's RFW renderer calls `actions.renderNativeWidget(widgetName,
+// The shared SDK's SDUI renderer calls `actions.renderNativeWidget(widgetName,
 // props, dataEndpoint)` for `Native` widgets - this registry is the ePMS
-// host map for hospitality widgets RFW cannot express generically (date
+// host map for hospitality widgets SDUI cannot express generically (date
 // pickers, occupancy gauge, room-status grid, folio viewer, …).
 //
-// Each host reads its configuration from RFW `props` and writes user input
+// Each host reads its configuration from SDUI `props` and writes user input
 // back through the provided `onValueChanged` callback (form binding contract).
 
 import 'package:flutter/material.dart';
 
 /// Signature of a native widget host factory. Receives the ambient
 /// [BuildContext] so hosts can show pickers/dialogs.
-typedef RfwWidgetHost = Widget Function(
+typedef SduiWidgetHost = Widget Function(
   BuildContext context,
   Map<String, dynamic> props,
   String? dataEndpoint,
   ValueChanged<Object?> onValueChanged,
 );
 
-/// Registry of ePMS widget hosts, keyed by the RFW `widget_name`.
+/// Registry of ePMS widget hosts, keyed by the SDUI `widget_name`.
 ///
-/// Passed into `RfwActions.renderNativeWidget` by the RFW page host.
-final Map<String, RfwWidgetHost> epmsWidgetHosts = {
+/// Passed into `SduiActions.renderNativeWidget` by the SDUI page host.
+final Map<String, SduiWidgetHost> epmsWidgetHosts = {
   'DatePicker': _datePicker,
   'DateRangePicker': _dateRangePicker,
   'TimePicker': _timePicker,

@@ -12,7 +12,7 @@ front-desk agents, housekeeping, revenue and general managers the property
 management surface: reservations, room status, check-in/out, folios, rate
 plans, blocks, profiles, and End-of-Day. Unlike the guest apps, ePMS
 bootstraps the Sentin8:App runtime context and staff BFF session itself
-(`app_context.dart`), and hosts RFW-rendered operations pages alongside its
+(`app_context.dart`), and hosts SDUI-rendered operations pages alongside its
 native screens.
 
 ## 2. Motivation
@@ -20,8 +20,8 @@ native screens.
 Front-office operations need speed and density: arrivals lists, drag-easy room
 assignment, folio drilling, EOD exceptions. ePMS gives hotel8 that staff
 console natively against Hotel8:PMS over the BFF with staff-realm identity -
-the same contract layer the service's RFW admin pages use, so native screens
-and RFW-rendered pages render from one authorization surface instead of a
+the same contract layer the service's SDUI admin pages use, so native screens
+and SDUI-rendered pages render from one authorization surface instead of a
 separate vendor PMS UI.
 
 ## 3. Architecture & High-Level Design
@@ -31,9 +31,9 @@ graph TD
     STAFF[Front desk / Housekeeping / Revenue / GM] --> APP[EPmsApp shell + sidebar]
     APP --> CTX[EPmsContext runtime + auth provider]
     APP --> NATIVE[Native screens 13: dashboard, reservations, check-inout, folio, rate plans, blocks, profiles, EOD]
-    APP --> RFW[EPmsRfwPage RFW host + widget registry]
+    APP --> SDUI[EPmsSduiPage SDUI host + widget registry]
     NATIVE --> CLIENT[PmsBffClient]
-    RFW --> CLIENT
+    SDUI --> CLIENT
     CLIENT --> BFF[Sentin8:BFF /proxy/hotel8-pms/* session cookie]
     BFF --> PMS[Hotel8:PMS staff-scope endpoints]
 ```
@@ -49,14 +49,14 @@ through the single `PmsBffClient` against `/proxy/hotel8-pms/v1/...`.
 * `EPmsContext` (`app_context.dart`) - the app's runtime spine: holds
   `AppRuntimeContext` + `BffAuthProvider`, constructs the `PmsBffClient`,
   and exposes both to the tree via `InheritedWidget`/`ChangeNotifier`.
-* `EPmsRfwPage` (`rfw/ops_page.dart`) - the RFW rendering host: fetches
+* `EPmsSduiPage` (`sdui/ops_page.dart`) - the SDUI rendering host: fetches
   `GET /v1/admin/ui/{page}` through the proxy, renders with the shared SDK
   renderer, handles data/submit endpoints and page navigation.
-* `epmsWidgetHosts` (`rfw/widget_hosts.dart`) - the native-widget registry
+* `epmsWidgetHosts` (`sdui/widget_hosts.dart`) - the native-widget registry
   (DatePicker, DateRangePicker, TimePicker, DateTimePicker, OccupancyGauge,
   RoomStatusGrid, FolioViewer, RoomAssignmentPicker, BlockStatusTracker,
-  CalendarView) that RFW `Native` widgets resolve through; each host reads
-  `props` and writes back via `onValueChanged` (the RFW form-binding
+  CalendarView) that SDUI `Native` widgets resolve through; each host reads
+  `props` and writes back via `onValueChanged` (the SDUI form-binding
   contract).
 * `PmsBffClient` - typed wrappers over the `/proxy/hotel8-pms/v1/properties/
   {propertyId}/...` surface (dashboard, reservations + actions, housekeeping,
@@ -69,10 +69,10 @@ through the single `PmsBffClient` against `/proxy/hotel8-pms/v1/...`.
 
 ## 5. Rationale, Trade-offs, and Alternatives
 
-* **Native screens + RFW host, deliberately hybrid.** The PMS admin surface
-  is RFW-first (`/v1/admin/ui/*` rendered by Dash); ePMS hosts the same
+* **Native screens + SDUI host, deliberately hybrid.** The PMS admin surface
+  is SDUI-first (`/v1/admin/ui/*` rendered by Dash); ePMS hosts the same
   definitions in-app for staff workflows that need shell-level chrome, and
-  keeps dense daily-use screens native for performance. Rejected: full RFW
+  keeps dense daily-use screens native for performance. Rejected: full SDUI
   (all screens rendered) - drops the tuned native dashboard/grid; full native
   - duplicates every admin page the service already exposes.
 * **Custom widget registry in-app, not in the SDK** - domain-flavored hosts
@@ -92,13 +92,13 @@ through the single `PmsBffClient` against `/proxy/hotel8-pms/v1/...`.
   * All API paths are rooted at `/proxy/hotel8-pms/v1/properties/{propertyId}`;
     `propertyId` is the runtime context's environment id (tenant identity by
     construction) and is threaded into every screen.
-  * The RFW host fetches definitions each time a page mounts (in-memory, no
+  * The SDUI host fetches definitions each time a page mounts (in-memory, no
     disk cache); stale definitions cannot outlive navigation.
-  * RFW form submissions go to `/v1/admin/{resource}` via `postRawJson`;
-    page navigation inside the RFW host rewrites `_rfwIndex`, keeping the
+  * SDUI form submissions go to `/v1/admin/{resource}` via `postRawJson`;
+    page navigation inside the SDUI host rewrites `_sduiIndex`, keeping the
     native sidebar active state correct.
   * Widget hosts are pure UI: props in, `onValueChanged` out, data through the
-    RFW-declared endpoint (`dataEndpoint`) - no domain logic, no hardcoded
+    SDUI-declared endpoint (`dataEndpoint`) - no domain logic, no hardcoded
     endpoints.
   * Auth state changes notify the shell (`auth.addListener`); dispose
     removes the listener and closes the provider (no leaked notifier).
@@ -112,7 +112,7 @@ through the single `PmsBffClient` against `/proxy/hotel8-pms/v1/...`.
 * Property identity currently reuses the environment id; a property registry
   read (`GET /v1/properties?env_id=...`) would lift the assumption when
   multi-property-per-env lands.
-* RFW host caching (TTL validation) and role-gated page access are designed
+* SDUI host caching (TTL validation) and role-gated page access are designed
   for but not yet implemented in the host.
 * The staff sign-in/sign-up screens ride the shared auth provider; the
   session timeout/re-auth UX for sensitive operations is not yet designed.

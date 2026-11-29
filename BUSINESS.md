@@ -31,8 +31,8 @@
 | EOD dashboard + exceptions ||
 | Property audit-log view ||
 | Availability + inventory views ||
-| RFW operations pages (service-defined admin UI hosted in-app) ||
-| Full rate-plan CRUD, block/event CRUD admin |via the service RFW admin pages (Dash + in-app RFW host on the RFW Ops tab) |
+| SDUI operations pages (service-defined admin UI hosted in-app) ||
+| Full rate-plan CRUD, block/event CRUD admin |via the service SDUI admin pages (Dash + in-app SDUI host on the SDUI Ops tab) |
 | Distribution channel management |delegated - Hotel8:Distrib (Dash) |
 | POS terminal |delegated - Hotel8:ePOS |
 | Guest-facing apps |delegated - eBooking / eGuest / eKiosk |
@@ -74,7 +74,7 @@
 | Capability | Business rule |
 |---|---|
 | EOD | The night auditor runs End-of-Day from the console; exceptions surface in the dashboard before and after close. |
-| RFW ops pages | The operations destination renders the PMS service's own admin UI definitions in-app, so service-side admin pages and staff workflows share one surface. |
+| SDUI ops pages | The operations destination renders the PMS service's own admin UI definitions in-app, so service-side admin pages and staff workflows share one surface. |
 
 ## 4. Business Events (Outbound)
 
@@ -101,7 +101,7 @@ ePMS emits no events; staff actions generate events in Hotel8:PMS:
 4. Check-in/out are state machines - a reservation cannot be checked in
    twice, or out with an unsettled folio (server-enforced).
 5. Every mutation is audit-attributed to the acting staff member.
-6. RFW-rendered pages use the same authorization surface as native screens -
+6. SDUI-rendered pages use the same authorization surface as native screens -
    no separate admin backdoor.
 7. Widget hosts render what the server declares; the console adds no business
    logic of its own.
@@ -133,7 +133,7 @@ ePMS emits no events; staff actions generate events in Hotel8:PMS:
 
 | Reliance | For |
 |---|---|
-| Hotel8:PMS | All staff domain operations + RFW admin UI |
+| Hotel8:PMS | All staff domain operations + SDUI admin UI |
 | Sentin8:BFF | Transport, staff session, tenant resolution |
 | Sentin8:Auth (staff env) | Staff identity + role scopes (via BFF) |
 | Sentin8:App | Runtime context, listing, DCR bootstrap |
@@ -151,7 +151,7 @@ ePMS emits no events; staff actions generate events in Hotel8:PMS:
 4. Folio charges/payments post and appear with running balance.
 5. EOD runs and exceptions list before/after close; the audit log shows the
    acting staff member for each mutation.
-6. The RFW operations destination renders service-defined pages with working
+6. The SDUI operations destination renders service-defined pages with working
    data/submit endpoints.
 7. No app call exists outside `/proxy/hotel8-pms/*`.
 

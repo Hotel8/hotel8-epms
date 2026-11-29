@@ -11,7 +11,7 @@
 import 'package:flutter/material.dart';
 
 import 'app_context.dart';
-import 'rfw/ops_page.dart';
+import 'sdui/ops_page.dart';
 import 'screens/screens.dart';
 
 /// Auth-aware shell. Shows landing page or PMS dashboard.
@@ -143,14 +143,14 @@ class _EPmsDashboardState extends State<EPmsDashboard> {
     NavigationRailDestination(
       icon: Icon(Icons.widgets_outlined),
       selectedIcon: Icon(Icons.widgets),
-      label: Text('RFW Ops'),
+      label: Text('SDUI Ops'),
     ),
   ];
 
   String get _title {
     const titles = [
       'Dashboard', 'Reservations', 'Front Desk', 'Cashiering',
-      'Rate Plans', 'Blocks', 'Profiles', 'Reports', 'RFW Ops',
+      'Rate Plans', 'Blocks', 'Profiles', 'Reports', 'SDUI Ops',
     ];
     return titles[_index];
   }
@@ -236,22 +236,22 @@ class _EPmsDashboardState extends State<EPmsDashboard> {
       case 7:
         return EodDashboardPage(client: client, propertyId: propertyId);
       case 8:
-        // RFW-hosted operations page - the same UI definitions the
+        // SDUI-hosted operations page - the same UI definitions the
         // Sentin8:Dash admin renders, hosted in-app via the shared renderer
-        // (epms/DESIGN.md §2, RFW page host).
-        return EPmsRfwPage(
-          page: _rfwPageFor(_rfwIndex),
+        // (epms/DESIGN.md §2, SDUI page host).
+        return EPmsSduiPage(
+          page: _sduiPageFor(_sduiIndex),
           bffClient: client,
-          onNavigate: (route) => setState(() => _rfwIndex = route),
+          onNavigate: (route) => setState(() => _sduiIndex = route),
         );
       default:
         return DashboardPage(client: client, propertyId: propertyId);
     }
   }
 
-  String _rfwIndex = 'overview';
+  String _sduiIndex = 'overview';
 
-  String _rfwPageFor(String route) {
+  String _sduiPageFor(String route) {
     // Route shape: "/{page}" or "{page}" - strip any leading slash.
     return route.startsWith('/') ? route.substring(1) : route;
   }

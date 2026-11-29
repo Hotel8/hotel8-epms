@@ -41,11 +41,11 @@ class PmsBffClient {
         'Accept': 'application/json',
       };
 
-  /// Raw JSON GET - used by the RFW page host (rfw/ops_page.dart).
+  /// Raw JSON GET - used by the SDUI page host (sdui/ops_page.dart).
   Future<Map<String, dynamic>> getRawJson(String path,
       [Map<String, String>? query]) => _getJson(path, query);
 
-  /// Raw JSON POST - used by the RFW page host (rfw/ops_page.dart).
+  /// Raw JSON POST - used by the SDUI page host (sdui/ops_page.dart).
   Future<Map<String, dynamic>> postRawJson(String path, Map<String, dynamic> body) =>
       _postJson(path, body);
 

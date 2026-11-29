@@ -7,10 +7,10 @@
 - The staff console UX: dashboard, reservation search/detail/create, room
   status grid, check-in/out wizard, folio view (charges/payments), rate
   plans + schedules, blocks, profiles (CRM), EOD dashboard + exceptions,
-  audit-log view, and the RFW-hosted operations pages.
+  audit-log view, and the SDUI-hosted operations pages.
 - The runtime bootstrap: runtime-context resolution, staff auth provider,
   and the tenant→property identity threading.
-- The RFW rendering host and the native widget-host registry.
+- The SDUI rendering host and the native widget-host registry.
 - The client-side contract layer (`lib/models.dart`) and proxy client.
 
 **Explicitly NOT owned (consuming/delegating):**
@@ -18,13 +18,13 @@
 | Concern | Owner |
 |---|---|
 | Reservations, rooms, rates, inventory, folios, blocks, events, profiles, EOD domain logic | Hotel8:PMS (staff-scope endpoints) |
-| RFW page definitions + admin data/submit endpoints | Hotel8:PMS admin surface (`/v1/admin/ui/*`, `/v1/admin/*`) |
+| SDUI page definitions + admin data/submit endpoints | Hotel8:PMS admin surface (`/v1/admin/ui/*`, `/v1/admin/*`) |
 | Staff identity, role scopes, authorization decision | Sentin8:Auth + Shield (BFF-guarded) |
 | Payments/folio settlement | Hotel8:PMS → Bill8 (server-side) |
 | Distribution channels | Hotel8:Distrib (via Dash - not in-app) |
 | Guest-facing surfaces | Hotel8:eGuest / eBooking |
 | POS terminal | Hotel8:ePOS |
-| Upsell offer management UI | RFW admin (upsell service) via Dash |
+| Upsell offer management UI | SDUI admin (upsell service) via Dash |
 | App store listing, DCR bootstrap | Sentin8:App + Sentin8:Auth |
 
 ### System context
@@ -60,11 +60,11 @@ graph LR
         MAIN[main.dart bootstrap] --> CTX2[app_context.dart EPmsContext]
         MAIN --> SHELL[app.dart EPmsApp + sidebar]
         SHELL --> NATIVE[13 native screens]
-        SHELL --> RFWHOST[rfw/ops_page.dart EPmsRfwPage]
-        RFWHOST --> HOSTS[rfw/widget_hosts.dart registry 10 hosts]
+        SHELL --> SDUIHOST[sdui/ops_page.dart EPmsSduiPage]
+        SDUIHOST --> HOSTS[sdui/widget_hosts.dart registry 10 hosts]
         CTX2 --> CLIENT[bff_client.dart PmsBffClient]
         NATIVE --> CLIENT
-        RFWHOST --> CLIENT
+        SDUIHOST --> CLIENT
     end
     CLIENT -- "JSON /proxy/hotel8-pms/*" --> BFFP[Sentin8:BFF]
     BFFP --> PMSV[Hotel8:PMS]
@@ -81,7 +81,7 @@ graph TD
         BS --> CTX[EPmsContext.create]
         CTX --> AUTH[BffAuthProvider init + session check]
         AUTH --> SHELL[EPmsShell sidebar 9 destinations]
-        SHELL --> PAGES[native screens + RFW ops page]
+        SHELL --> PAGES[native screens + SDUI ops page]
         PAGES --> CLIENT[PmsBffClient http]
     end
     CLIENT -->|cookie /proxy/hotel8-pms/*| BFF[Sentin8:BFF]
@@ -99,12 +99,12 @@ Component responsibilities:
 - `app_context.dart` - runtime context + auth provider + client construction;
   `InheritedWidget` provider; notifies on auth changes.
 - `app.dart` - sidebar shell (9 destinations: dashboard, reservations, room
-  status, folio, rate plans, blocks, profiles, EOD, RFW ops) + the native
-  pages switch + RFW route routing.
+  status, folio, rate plans, blocks, profiles, EOD, SDUI ops) + the native
+  pages switch + SDUI route routing.
 - `screens/screens.dart` - the native screen catalog (13 pages).
-- `rfw/ops_page.dart` - RFW page host (`EPmsRfwPage`): fetch → cache (memory)
+- `sdui/ops_page.dart` - SDUI page host (`EPmsSduiPage`): fetch → cache (memory)
   → render → data/submit dispatch → navigation callback.
-- `rfw/widget_hosts.dart` - the 10-entry native widget registry.
+- `sdui/widget_hosts.dart` - the 10-entry native widget registry.
 - `models.dart` - staff contract projections.
 
 ### Request lifecycle - bootstrap and session
@@ -154,20 +154,20 @@ sequenceDiagram
     end
 ```
 
-### Request lifecycle - RFW operations page
+### Request lifecycle - SDUI operations page
 
 ```mermaid
 sequenceDiagram
     autonumber
     actor S as Staff
-    participant HOST as EPmsRfwPage
+    participant HOST as EPmsSduiPage
     participant C as PmsBffClient
     participant BFF as Sentin8:BFF
     participant PMS as Hotel8:PMS /v1/admin/ui/*
     S->>HOST: open ops page (route)
     HOST->>C: getRawJson(/v1/admin/ui/{page})
     BFF->>PMS: page definition request
-    PMS-->>C: RFW widget tree + data endpoints
+    PMS-->>C: SDUI widget tree + data endpoints
     HOST->>HOST: render (shared renderer) + native widget registry
     loop data endpoints
         HOST->>C: getRawJson(dataEndpoint)
@@ -231,7 +231,7 @@ Paths as implemented in `bff_client.dart`:
 | EOD | `POST end-of-day`, `GET end-of-day/exceptions` | night audit |
 | Availability | `GET availability`, `GET inventory` | allocation views |
 | Audit | `GET audit-log` | property audit stream |
-| RFW host | `GET /v1/admin/ui/{page}` + `/v1/admin/{resource}` data/submit (via `getRawJson`/`postRawJson`) | RFW-rendered ops pages |
+| SDUI host | `GET /v1/admin/ui/{page}` + `/v1/admin/{resource}` data/submit (via `getRawJson`/`postRawJson`) | SDUI-rendered ops pages |
 
 ### Event flow
 
@@ -271,7 +271,7 @@ sequenceDiagram
   only.
 - **TLS posture:** served from Sentin8:TLS origins; runtime context and BFF
   calls ride the same TLS host headers.
-- **Upgrade drain:** stateless SPA; reload picks up new assets; RFW definitions
+- **Upgrade drain:** stateless SPA; reload picks up new assets; SDUI definitions
   are refetched per mount (no stale surface).
 
 ## 6. Failure Modes & Recovery
@@ -290,7 +290,7 @@ flowchart TD
   screen listing the cause - the shell never renders half-initialized.
 - **Mutation rejections** (scope, state preconditions) surface the server
   message; no client-side workaround paths exist.
-- **RFW definition failure**: the host renders an error state for that page;
+- **SDUI definition failure**: the host renders an error state for that page;
   other navigation remains usable.
 - **Session expiry**: auth listener flips the shell to the sign-in flow on
   the next auth change.
@@ -302,12 +302,12 @@ graph LR
     UI[Sidebar pages IndexedStack] --> C[PmsBffClient]
     C --> BFFP[BFF]
     BS[Bootstrap awaits once] --> UI
-    RFW[RFW host memory cache per mount] --> UI
+    SDUI[SDUI host memory cache per mount] --> UI
 ```
 
 - Single isolate; async per action; screens refetch on entry; no global
   data store.
-- Native screens are tuned for density (grids, lists); the RFW host pays a
+- Native screens are tuned for density (grids, lists); the SDUI host pays a
   fetch-per-mount cost only for ops pages.
 - One `http.Client` (cookie session) closed by the context's dispose.
 
@@ -319,15 +319,15 @@ graph LR
    no other service is called directly in-app.
 2. `propertyId` originates from the resolved runtime context - never
    user-editable input.
-3. RFW definitions are fetched per mount; the host never renders a stale
+3. SDUI definitions are fetched per mount; the host never renders a stale
    cached definition across property switches.
 4. Widget hosts are logic-free UI primitives wired by props +
-   `onValueChanged` + RFW-declared data endpoints.
+   `onValueChanged` + SDUI-declared data endpoints.
 5. Tokens never enter the app; auth is the BFF session cookie.
 6. Auth state changes always flow through the listener (no polling).
 
 **Insecure defaults rejected:** property id from user input; direct PMS
-service URLs; tokens in web storage; persistent RFW definition cache on disk.
+service URLs; tokens in web storage; persistent SDUI definition cache on disk.
 
 **Unsafe code:** none (web build; no platform channels in this app).
 
@@ -335,22 +335,22 @@ service URLs; tokens in web storage; persistent RFW definition cache on disk.
 
 ```mermaid
 graph TD
-    UT[Unit: mappers + context/auth wiring] --> WT[Widget test/widget_test.dart 103 lines: bootstrap states,\nscreen mounting, RFW host registration]
+    UT[Unit: mappers + context/auth wiring] --> WT[Widget test/widget_test.dart 103 lines: bootstrap states,\nscreen mounting, SDUI host registration]
     WT --> E2E[Hotel8 e2e-ts suite16 PMS app specs\nvia browser + BFF as real staff]
 ```
 
 - **Unit** - model mappers, context creation, auth provider wiring.
 - **Widget** - bootstrap loader/error/dashboard states, screen smoke-mounts,
-  the RFW host with its widget registry.
+  the SDUI host with its widget registry.
 - **E2E** - `e2e-ts` PMS app specs cover sign-in → dashboard → reservations
   → check-in/out → EOD through the browser + BFF; deliberately NOT tested
-  here: PMS domain rules, RLS, RFW definition correctness (service-owned).
+  here: PMS domain rules, RLS, SDUI definition correctness (service-owned).
 
 ## 10. Open Questions
 
 - Multi-property-per-env resolution (property registry read) vs the current
   `propertyId = environmentId` shortcut.
-- RFW host caching with TTL validation and role-gated page access (hide
+- SDUI host caching with TTL validation and role-gated page access (hide
   pages outside the user's role) are designed-for but not implemented.
 - Session re-auth UX for sensitive operations (timeout duration, scope
   elevation) pending the staff session policy.
